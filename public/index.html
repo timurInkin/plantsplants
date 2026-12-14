@@ -244,6 +244,46 @@ h3 { margin:0; font-size:19px; font-weight:500; letter-spacing:-.02em; }
 .loading { min-height:80vh; display:grid; place-items:center; padding:24px; text-align:center; font-size:16px; color:var(--muted); }
 .spinner { width:28px; height:28px; border-radius:50%; border:3px solid var(--ring); border-top-color:var(--sage); animation:spin 1s linear infinite; }
 @keyframes spin { to { rotate:360deg; } }
+
+/* Онбординг: сторис при первом входе. Тап справа — вперёд, слева — назад, удержание — пауза. */
+.ob { position:fixed; inset:0; z-index:30; max-width:560px; margin:0 auto; display:none; flex-direction:column; background:var(--bg); padding:18px 16px calc(20px + env(safe-area-inset-bottom)); }
+.ob.on { display:flex; }
+.ob-tap { position:absolute; inset:78px 0 0 0; z-index:2; display:flex; }
+.ob-tap .prev { width:32%; }
+.ob-tap .next { flex:1; }
+.ob-head { position:relative; z-index:4; display:flex; flex-direction:column; gap:10px; margin-bottom:4px; }
+.ob-toprow { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.ob-head .segs span { position:relative; overflow:hidden; background:var(--ring); transition:none; }
+.ob-head .segs span i { position:absolute; inset:0 auto 0 0; width:0; border-radius:99px; background:var(--sage); display:block; }
+.ob-head .segs span.done i { width:100%; }
+.ob-head .segs span.anim i { animation:obfill var(--dur, 6500ms) linear forwards; }
+.ob-head .segs span.paused i { animation-play-state:paused; }
+@keyframes obfill { from { width:0%; } to { width:100%; } }
+.ob-main { position:relative; z-index:3; flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:12px; padding-bottom:8px; pointer-events:none; }
+.ob-stage { display:flex; flex-direction:column; gap:10px; margin-top:4px; }
+.ob-stage .gardens > span { flex:none; display:flex; align-items:center; gap:6px; background:var(--card); color:var(--muted); font-size:13px; font-weight:500; padding:8px 14px; border-radius:99px; }
+.ob-stage .gardens > span .ms { font-size:17px; }
+.ob-stage .gardens > span.on { background:var(--ink); color:var(--ink-text); }
+.ob-desc { margin:0; padding:6px 4px 0; font-size:15px; color:var(--muted); }
+.ob-foot { margin-top:auto; padding-top:4px; }
+.ob-foot .link-btn { pointer-events:auto; }
+.ob-scan { position:relative; border-radius:19px; overflow:hidden; aspect-ratio:16/8.5; background:var(--green); display:grid; place-items:center; margin-bottom:14px; }
+.ob-scan svg { width:58px; height:58px; }
+.ob-scan-pill { position:absolute; top:10px; left:10px; z-index:2; display:inline-flex; align-items:center; gap:4px; padding:3px 10px 3px 7px; border-radius:99px; background:rgba(18,24,18,.42); color:#fff; font-size:12px; font-weight:500; }
+.ob-scan-pill .ms { font-size:14px; }
+.thumb.g { background:radial-gradient(circle at 42% 38%, #83A077, #3E5838); color:rgba(255,255,255,.85); }
+.ob-notif { background:var(--card); border-radius:20px; padding:12px 14px; display:flex; align-items:flex-start; gap:12px; border:1px solid var(--line); }
+.ob-notif-ico { flex:none; width:38px; height:38px; border-radius:12px; background:var(--green); color:#fff; display:grid; place-items:center; }
+.ob-notif-ico .ms { font-size:20px; }
+.ob-notif-txt { flex:1; min-width:0; }
+.ob-notif-top { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+.ob-notif-top b { font-size:14px; font-weight:500; }
+.ob-notif-top span { font-size:12px; color:var(--muted); }
+.ob-notif-txt p { margin:2px 0 0; font-size:13.5px; line-height:1.4; color:var(--muted); }
+.ob-notif-txt p b { color:var(--text); font-weight:500; }
+.ob-start { display:flex; flex-direction:column; align-items:center; text-align:center; gap:10px; padding:28px 20px; }
+.ob-start b { font-weight:500; font-size:18px; }
+.ob-start small { color:var(--muted); font-size:13.5px; line-height:1.4; }
 </style></head>
 <body><div id="root"></div>
 <script src="/app.js"></script>

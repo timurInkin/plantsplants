@@ -125,6 +125,194 @@ function app() {
   const lower = (t) => /^[A-ZА-ЯЁ][a-zа-яё]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
   const fact = (icon, text) => '<li>' + ms(icon) + '<span>' + esc(text) + '</span></li>';
 
+  // ── Онбординг: сторис при первом входе, один раз. Тап справа — вперёд, слева — назад,
+  // автопереход через 6,5 с, удержание ставит на паузу. Гость, открывший ссылку (#g=…), видит свой вариант.
+  const OB_SECS = 6500;
+  let ob = null;      // { list, i, hold, again }
+  let obTimer = null;
+  let onboarded = false;
+  try { onboarded = localStorage.getItem('onboarded') === '1'; } catch (e) {}
+  const markOnboarded = () => {
+    onboarded = true;
+    try { localStorage.setItem('onboarded', '1'); } catch (e) {}
+    if (cloud) try { cloud.setItem('onboarded', '1'); } catch (e) {}
+  };
+  if (cloud) {
+    try {
+      cloud.getItem('onboarded', (err, v) => {
+        if (!err && v === '1' && !onboarded) { onboarded = true; try { localStorage.setItem('onboarded', '1'); } catch (e) {} if (ob && !ob.again) finishOb(false); }
+      });
+    } catch (e) {}
+  }
+
+  const OB_LEAF = '<svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M58 18C39 18 22 30 20 51C19.6 55.2 21.3 58.6 24 60C28 52 35 44 46 37C36.8 46.5 30.8 54.4 27.6 61.2C30.8 62.6 34.8 62.6 39.2 61C55.5 55 61 37 58 18Z" fill="rgba(255,255,255,0.92)"/><path d="M22 61C22 61 32 45 47 36" stroke="#3F5839" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  const obFact = (icon, text) => '<li>' + ms(icon) + '<span>' + text + '</span></li>';
+  const obRow = (name, small, chipTxt, chipCls, done, green) => '<div class="row"><div class="hit">' + check(done) + '</div>' +
+    '<div class="hit grow"><span class="thumb' + (green ? ' g' : '') + '">' + ms(green ? 'eco' : 'potted_plant') + '</span>' +
+    '<span class="txt"><b>' + name + '</b><small>' + small + '</small></span>' + chip(chipTxt, chipCls) + '</div></div>';
+  const obNotif = (html) => '<section class="ob-notif"><span class="ob-notif-ico">' + ms('notifications') + '</span>' +
+    '<span class="ob-notif-txt"><span class="ob-notif-top"><b>Цветочный бот</b><span>09:00</span></span><p>' + html + '</p></span></section>';
+
+  const OB_STORY = [
+    {
+      kicker: '1 из 5 · скан',
+      title: ['Сфоткай цветок —', 'скажу, как ему живётся'],
+      desc: 'Определю вид, проверю листья, грунт и горшок и коротко напишу, что сделать прямо сейчас.',
+      stage: '<section class="card"><div class="ob-scan"><span class="ob-scan-pill">' + ms('auto_awesome') + 'Скан · меньше минуты</span>' + OB_LEAF + '<span class="scanning"><i></i></span></div>' +
+        '<div class="chips" style="margin-bottom:14px">' + chip('всё ок', 'sage', 'check_circle') + chip('тесный горшок', 'warm', 'potted_plant') + chip('≈20% горшка', 'lime', 'water_drop') + '</div>' +
+        '<ul class="facts">' + obFact('water_drop', 'раз в 7 дней, ≈20% объёма горшка') + obFact('light_mode', 'яркий рассеянный свет') + '</ul></section>',
+    },
+    {
+      kicker: '2 из 5 · полив',
+      title: ['Помню, кого полить', 'и пишу утром сама'],
+      desc: 'Отмечай полив в один тап или всех сразу — в приложении или прямо в чате с ботом.',
+      stage: '<section class="card green"><div class="tag">' + ms('water_drop') + 'Полив</div><div class="big">2<span>/3</span></div>' +
+        '<div class="segs" style="margin-bottom:14px"><span class="on"></span><span class="on"></span><span></span></div>' +
+        '<div class="inner"><div class="rows">' +
+        obRow('Монстера', 'раз в 7 дней', 'полито', 'sage', true, true) +
+        obRow('Фикус', '≈20% горшка', 'сегодня', 'lime', false, false) +
+        '</div></div></section>' + obNotif('<b>Сегодня пить хотят:</b> Фикус — ≈20% горшка'),
+    },
+    {
+      kicker: '3 из 5 · удобрения',
+      title: ['Сфоткай удобрение —', 'разложу по цветам'],
+      desc: 'Прочитаю упаковку, посчитаю дозу и составлю график подкормки под твои цветы и сезон.',
+      stage: '<section class="card"><div class="chips" style="margin-bottom:14px">' + chip('Агрикола Аква', 'lime', 'compost') + chip('у 4 цветов', 'sage') + '</div>' +
+        '<ul class="facts">' + obFact('water_drop', 'развести: 5 мл на 1 л воды') + obFact('potted_plant', 'вылить: ≈150 мл на цветок') + obFact('auto_awesome', 'график с учётом сезона и состояния') + '</ul>' +
+        '<div class="hint">' + ms('compost') + '<span>Когда придёт пора — появится в «Сегодня»</span></div></section>',
+    },
+    {
+      kicker: '4 из 5 · отпуск',
+      title: ['Уезжаешь?', 'поделись с близкими'],
+      desc: 'Отправь ссылку тому, кто присмотрит за цветами. Закрыть доступ можно в любой момент.',
+      stage: '<div class="gardens"><span>' + ms('potted_plant') + 'Мои цветы</span><span class="on">' + ms('group') + 'Мама</span></div>' +
+        '<section class="card"><ul class="facts">' + obFact('local_florist', 'увидит все твои цветы и советы') + obFact('water_drop', 'отметит полив — увидишь у себя') + obFact('notifications', 'будет получать напоминалки') + '</ul>' +
+        '<div class="hint warm">' + ms('lock') + '<span>Удалять, менять и сканировать не сможет</span></div></section>',
+    },
+    {
+      kicker: '5 из 5 · старт',
+      title: ['Начнём с первого', 'цветка'],
+      desc: 'Сфоткай целиком вместе с горшком — или просто пришли фото в чат бота.',
+      secondary: 'Сначала осмотреться',
+      stage: '<section class="card ob-start"><span class="lens">' + ms('photo_camera') + '</span><b>Сделать фото</b><small>цветок целиком, вместе с горшком</small>' +
+        '<div class="chips">' + chip('досъёмка деталей', 'sage', 'add_a_photo') + chip('правка сорта', 'lime', 'edit') + '</div></section>',
+    },
+  ];
+  const OB_GUEST = [
+    {
+      kicker: '1 из 2 · присмотр',
+      title: ['Тебе доверили', 'присмотреть за цветами'],
+      desc: 'Здесь видно, кого сегодня полить и сколько воды лить. Отмечай в квадратик или кнопкой «Полила всех».',
+      stage: '<div class="gardens"><span>' + ms('potted_plant') + 'Мои цветы</span><span class="on">' + ms('group') + 'Цветы Алины</span></div>' +
+        '<section class="card green"><div class="tag">' + ms('water_drop') + 'Полив</div><div class="big">1<span>/2</span></div>' +
+        '<div class="segs" style="margin-bottom:14px"><span class="on"></span><span></span></div>' +
+        '<div class="inner"><div class="rows">' +
+        obRow('Монстера', '≈20% горшка', 'полито', 'sage', true, true) +
+        obRow('Фикус', '≈15% горшка', 'сегодня', 'lime', false, false) +
+        '</div></div></section>',
+    },
+    {
+      kicker: '2 из 2 · напоминания',
+      title: ['Всё синхронизируется', 'с хозяином'],
+      desc: 'Утром и вечером напишу, кого пора полить. Когда отметишь — хозяин сразу увидит это у себя.',
+      stage: '<section class="card"><ul class="facts">' + obFact('water_drop', 'отметки полива общие с хозяином') + obFact('notifications', 'утром и вечером пришлю напоминалки') + obFact('local_florist', 'показываю норму воды в % от горшка') + '</ul>' +
+        '<div class="hint warm">' + ms('lock') + '<span>Удалять, добавлять и сканировать чужие цветы нельзя</span></div></section>',
+    },
+  ];
+
+  // Оверлей живёт вне #root, чтобы приложение под ним спокойно перерисовывалось.
+  const obBox = document.createElement('div');
+  obBox.className = 'ob';
+  obBox.setAttribute('role', 'dialog');
+  document.body.appendChild(obBox);
+
+  function obSegs() {
+    return ob.list.map((_, k) => '<span class="' + (k < ob.i ? 'done' : k === ob.i ? 'anim' : '') + '"><i></i></span>').join('');
+  }
+  function renderOb() {
+    if (!ob) { obBox.classList.remove('on'); obBox.innerHTML = ''; return; }
+    obBox.classList.add('on');
+    const s = ob.list[ob.i];
+    obBox.innerHTML = '<div class="ob-tap"><div class="prev"></div><div class="next"></div></div>' +
+      '<div class="ob-head"><div class="segs" style="--dur:' + OB_SECS + 'ms">' + obSegs() + '</div>' +
+      '<div class="ob-toprow"><p class="label" style="margin:0">' + s.kicker + '</p>' +
+      '<button class="circle" data-ob-close aria-label="Закрыть">' + ms('close') + '</button></div></div>' +
+      '<div class="ob-main"><div class="ob-stage">' + s.stage + '</div>' +
+      '<section class="headline"><h1>' + s.title[0] + '<br><span>' + s.title[1] + '</span></h1></section>' +
+      '<p class="ob-desc">' + s.desc + '</p>' +
+      (s.secondary ? '<div class="ob-foot"><button class="link-btn" data-ob-close>' + s.secondary + '</button></div>' : '') +
+      '</div>';
+    scheduleOb();
+  }
+  function scheduleOb() {
+    clearTimeout(obTimer);
+    if (!ob || ob.hold) return;
+    obTimer = setTimeout(() => obStep(1), OB_SECS);
+  }
+  function obStep(d) {
+    if (!ob) return;
+    const n = ob.i + d;
+    if (n >= ob.list.length) return finishOb(true);
+    if (n < 0) return scheduleOb();
+    ob.i = n;
+    renderOb();
+  }
+  function startOb(list, again) {
+    ob = { list, i: 0, hold: false, again: !!again, sx: null, swiped: false };
+    renderOb();
+  }
+  // complete — досмотрели до конца; иначе закрыли раньше. Флаг «показывали» ставим в обоих случаях: сторис показывают один раз.
+  function finishOb(complete) {
+    clearTimeout(obTimer);
+    const again = ob && ob.again, owner = ob && ob.list === OB_STORY;
+    ob = null;
+    renderOb();
+    if (!again) markOnboarded();
+    if (complete && !again && owner) go('scan');
+  }
+  function obUnpause() {
+    if (!ob || !ob.hold) return;
+    ob.hold = false;
+    const el = obBox.querySelector('.segs span.anim');
+    if (el) el.classList.remove('paused');
+    scheduleOb();
+  }
+  obBox.addEventListener('click', (e) => {
+    if (ob && ob.swiped) { ob.swiped = false; return; }
+    if (e.target.closest('button')) return finishOb(false);
+    const tap = e.target.closest('.ob-tap');
+    if (!tap) return;
+    const r = tap.getBoundingClientRect();
+    obStep(e.clientX - r.left > r.width * 0.32 ? 1 : -1);
+  });
+  obBox.addEventListener('pointerdown', (e) => {
+    if (!ob || e.target.closest('button')) return;
+    ob.hold = true;
+    ob.sx = e.clientX;
+    ob.swiped = false;
+    clearTimeout(obTimer);
+    const el = obBox.querySelector('.segs span.anim');
+    if (el) el.classList.add('paused');
+  });
+  obBox.addEventListener('pointerup', (e) => {
+    if (ob && ob.sx != null && Math.abs(e.clientX - ob.sx) > 40) {
+      const dir = e.clientX < ob.sx ? 1 : -1;
+      ob.swiped = true;
+      ob.sx = null;
+      ob.hold = false;
+      return obStep(dir);
+    }
+    if (ob) ob.sx = null;
+    obUnpause();
+  });
+  obBox.addEventListener('pointercancel', obUnpause);
+  document.addEventListener('keydown', (e) => {
+    if (!ob) return;
+    if (e.key === 'ArrowRight') obStep(1);
+    else if (e.key === 'ArrowLeft') obStep(-1);
+    else if (e.key === 'Escape') finishOb(false);
+  });
+
   function when(p) {
     if (p.wateredToday) return ['полито', 'sage'];
     if (p.dueIn < 0) return [-p.dueIn === 1 ? 'с вчера' : (-p.dueIn) + ' дн. ждёт', 'warm'];
@@ -431,7 +619,8 @@ function app() {
     }).join('') +
       (own() ? '<button class="tile add" data-go="scan"><span class="pic">' + ms('add_a_photo') + '</span><span class="tile-body"><b>Добавить</b><small>через скан</small></span></button>' : '') + '</div>';
     if (own()) {
-      h += '<button class="card scan-cta" data-action="share-open"><span class="circle">' + ms('group_add') + '</span><span class="txt"><b>Поделиться цветами</b><small>с тем, кто присмотрит, пока тебя нет</small></span>' + ms('chevron_right') + '</button>';
+      h += '<button class="card scan-cta" data-action="share-open"><span class="circle">' + ms('group_add') + '</span><span class="txt"><b>Поделиться цветами</b><small>с тем, кто присмотрит, пока тебя нет</small></span>' + ms('chevron_right') + '</button>' +
+        '<button class="card scan-cta" data-action="howto"><span class="circle">' + ms('auto_awesome') + '</span><span class="txt"><b>Как пользоваться</b><small>коротко о возможностях приложения</small></span>' + ms('chevron_right') + '</button>';
     }
     return h;
   }
@@ -1005,6 +1194,7 @@ function app() {
       return switchGarden(null, 'share');
     }
     if (d.action === 'share-open') { share = null; go('share'); return loadShare('/api/share'); }
+    if (d.action === 'howto') return startOb(OB_STORY, true);
     if (d.action === 'share-send' && share && share.link) {
       const text = 'Присмотришь за моими цветами? По ссылке бот покажет, кого и когда поливать 🌿';
       const url = 'https://t.me/share/url?url=' + encodeURIComponent(share.link) + '&text=' + encodeURIComponent(text);
@@ -1146,6 +1336,7 @@ function app() {
   render();
   reload().then(() => {
     if (route === 'fert/pending' && state) runFert(() => api('/api/fert/scan?from=pending', {}), null);
+    else if (!onboarded && state && (route === 'today' || route === 'plants')) startOb(own() ? OB_STORY : OB_GUEST, false);
   });
 }
 
